@@ -527,6 +527,20 @@ local function lockClick(self, mouseButton)
     Utility.RefreshVisuals()
 end
 
+-- The spell a button's tooltip shows: for one armed by name (#133), the rank
+-- that name resolves to (a known spell's), else the saved ID.
+function Utility.TooltipSpell(s)
+    if s.kind == "spell" and s.byName then
+        local name = Utility.SpellName(s.value)
+        local ok, info = false, nil
+        if name then ok, info = pcall(C_Spell.GetSpellInfo, name) end
+        info = ok and API.Plain(info)
+        local id = type(info) == "table" and API.Plain(info.spellID)
+        if type(id) == "number" and API.SpellKnown(id) == true then return id end
+    end
+    return s.value
+end
+
 local function tooltip(self)
     local s = state[self]
     if not s or not s.kind then return end
@@ -543,7 +557,7 @@ local function tooltip(self)
         GameTooltip:Show()
         return
     end
-    if s.kind == "item" then GameTooltip:SetItemByID(s.value) else GameTooltip:SetSpellByID(s.value) end
+    if s.kind == "item" then GameTooltip:SetItemByID(s.value) else GameTooltip:SetSpellByID(Utility.TooltipSpell(s)) end
     if s.kind == "feed" and s.food then
         local ok, name = pcall(C_Item.GetItemNameByID, s.food.id)
         name = ok and API.Plain(name)

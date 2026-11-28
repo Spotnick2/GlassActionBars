@@ -81,6 +81,19 @@ WoW.spellNames[1978] = "Serpent Sting"
 rebuild()
 eq(sting:GetAttribute("spell"), "Serpent Sting", "  the name back: by name again")
 eq(cook:GetAttribute("spell"), 3413, "  a built-in entry (Cooking) still by its ID")
+-- The tooltip shows the rank the name casts (Codex, #134), else the dropped ID.
+local tipSpell
+GameTooltip.SetSpellByID = function(_, id) tipSpell = id end
+local function hover(b) tipSpell = nil; b:GetScript("OnEnter")(b); return tipSpell end
+eq(hover(sting), 1978, "  its tooltip: the dropped rank while the name resolves to nothing")
+WoW.spellByName = { ["Serpent Sting"] = 13549 }
+eq(hover(sting), 13549, "  the rank the name resolves to (Rank 2)")
+WoW.spellByName = { ["Serpent Sting"] = 999 }
+eq(hover(sting), 1978, "  not a rank this character knows: the dropped one")
+WoW.spellByName = { ["Serpent Sting"] = 13549, Cooking = 99 }
+eq(hover(cook), 3413, "  a built-in entry's: its own ID")
+WoW.spellByName = nil
+GameTooltip.SetSpellByID = nil
 
 -- Click-to-place on the last button's trailing half: appended. Both CVar values.
 for _, cv in ipairs({ "1", "0" }) do
