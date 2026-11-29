@@ -161,6 +161,11 @@ C_Spell = {
     GetSpellCooldownDuration = function(id) return WoW.durations[id] end,
     IsSpellPassive = function(id) return (WoW.passive or {})[id] == true end,
     GetSpellSubtext = function(id) return (WoW.spellRanks or {})[id] or "" end,
+    -- By name: the rank WoW.spellByName gives that name (a test sets it), else nil.
+    GetSpellInfo = function(x)
+        local id = type(x) == "number" and x or (WoW.spellByName or {})[x]
+        if id then return { spellID = id, name = (WoW.spellNames or {})[id] } end
+    end,
 }
 C_Container = { GetItemCooldown = function(id)
     local c = WoW.itemCooldowns[id]
