@@ -5,9 +5,8 @@
 - **Spells on the Utility bars cast your best rank.** A buff dropped on a Utility bar used to
   cast the exact rank you dragged, so on a low-level player it failed with "Target is too low
   level", and a rank you trained later was never used. It now casts the spell by name, like a
-  `/cast` macro: your highest rank, or one the target can take. The tooltip shows that rank, and
-  the options page lists the spell without "(Rank N)". To keep a lower rank on purpose, put it on
-  one of Blizzard's bars.
+  `/cast` macro: your highest rank, or one the target can take. The options page lists the spell
+  without "(Rank N)". To keep a lower rank on purpose, put it on one of Blizzard's bars.
 
 ## v1.2.0 - 2026-11-25
 
