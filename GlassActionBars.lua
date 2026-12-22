@@ -591,7 +591,7 @@ local function helpLines()
         "/gab procs - what each proc overlay reports (out of combat)",
         "/gab options - open the options page",
         "/gab failures - what failed to build or register",
-        "/gab version - client build vs the measured one",
+        "/gab version - the addon's version and the client build",
     }
 end
 GAB.HelpLines = helpLines
@@ -764,8 +764,7 @@ local function slash(msg)
     elseif cmd == "failures" then
         failures()
     elseif cmd == "version" then
-        say("version " .. GAB.VersionText() .. ", client " .. API.ClientBuild()
-            .. ", measured on " .. GAB.MEASURED_ON_BUILD)
+        say("version " .. GAB.VersionText() .. ", client " .. API.ClientBuild())
     else
         for _, line in ipairs(helpLines()) do say(line) end
     end
@@ -805,12 +804,6 @@ boot:SetScript("OnEvent", function(_, event, arg1)
         start("procs", GAB.Procs.Start)
     elseif event == "PLAYER_ENTERING_WORLD" then
         GAB.Theme.Retry()
-        -- arg1 = isInitialLogin. The build warning asks the developer to
-        -- re-measure; a player can't act on it, and /reload never repeats it.
-        if arg1 and GAB.IsDev() and API.ClientBuild() ~= GAB.MEASURED_ON_BUILD then
-            say("client build " .. API.ClientBuild() .. " differs from the one this addon was measured on ("
-                .. GAB.MEASURED_ON_BUILD .. "). Things may misbehave until it is re-checked.")
-        end
     end
 end)
 API.RegisterEvents(boot, { "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD" }, "boot")

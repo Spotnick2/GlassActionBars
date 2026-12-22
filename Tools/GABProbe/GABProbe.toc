@@ -6,5 +6,6 @@
 ## Dependencies: ForeverProbe
 ## OptionalDeps: GlassActionBars
 ## SavedVariables: GABProbeDB
+## X-FP-Globals: GABProbeDragFired, AuraContainerSortMethod, AuraContainerSortDirection
 
 GABProbe.lua
