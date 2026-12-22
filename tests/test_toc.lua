@@ -1,4 +1,4 @@
--- The manifest, the pinned build and the embedded material. WowTestKit's
+-- The manifest, the embedded material and a silent login. WowTestKit's
 -- Kit.checkToc first (interface, version token, every file exists, listed
 -- once), then GAB's own.
 dofile("tests/wow_stubs.lua")
@@ -18,9 +18,7 @@ eq(tocLines()[1], LIBGLASS_XML, "LibGlass-1.0 loads first")
 eq(tocFiles()[1], "Compat.lua", "Compat is the first of our own files")
 eq(tocFiles()[#tocFiles()], "GlassActionBars.lua", "the bootstrap loads last")
 
--- Two places that must agree, never derived from each other (porting guide section 0).
 loadAddon()
-eq(GlassActionBars.MEASURED_ON_BUILD, "1.60.1.70959", "MEASURED_ON_BUILD")
 
 -- Every texture the material names ships with the library.
 local root = libGlassRoot()
@@ -52,6 +50,26 @@ for _, asset in ipairs({ { "button_rim", 32 }, { "button_gloss", 64 }, { "button
             eq(h:byte(15) + 256 * h:byte(16), asset[2], asset[1] .. ": height")
         end
         eq(h:byte(17), 32, asset[1] .. ": alpha channel")
+    end
+end
+
+-- No build is recorded or announced (#114): the whole login, on a build nobody
+-- measured, prints nothing, whatever the version. The token is put together
+-- here, or the packager would replace it.
+for _, version in ipairs({ "dev", "@project" .. "-version@", "v1.2.1" }) do
+    for _, initial in ipairs({ true, false }) do
+        dofile("tests/wow_stubs.lua")
+        GlassActionBars, GlassActionBarsDB = nil, nil
+        WoW.addonVersion = version
+        GetBuildInfo = function() return "1.60.1", "79999", "x", 16001 end
+        local from = #WoW.chat
+        loadAddon({ initialLogin = initial })
+        WoW.fire("SPELLS_CHANGED")
+        WoW.fire("PLAYER_ENTERING_WORLD", false, false)   -- then a zone change
+        WoW.step(1)   -- its timers too
+        local what = version .. (initial and " at login" or " on a /reload")
+        eq(GlassActionBars.API.ClientBuild(), "1.60.1.79999", what .. ": another build")
+        eq(table.concat(WoW.chat, " / ", from + 1), "", "  prints nothing")
     end
 end
 

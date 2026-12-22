@@ -54,7 +54,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` -> `Compat.lua` -> `Glass.l
 - **`Compat.lua`**: `GlassActionBars.API`, the only route to client APIs that moved or may be
   absent: `IsSecret`, `Plain`, `NoteCombat` / `InCombat`, `Fail(key, err)` (the **one** failure
   recorder, read by `/gab failures`), `Try`, `RegisterEvents` (reports failures), `AddOnVersion`,
-  `ClassColor`, `SafeFrame`; `MEASURED_ON_BUILD`.
+  `ClassColor`, `SafeFrame`. No build is recorded or announced (#114).
 - **`Glass.lua`**: the LibGlass instance, built once at PLAYER_LOGIN by `GAB.BuildGlass(preset)` (Look.lua
   picks the preset); `GAB.Glass` is a stand-in that reaches it once built (nothing reads it
   before login). Pearl (r11, the default; the owner kept it after the trial, 2026-10-19), Clean or Classic; an unknown preset builds Clean
@@ -311,7 +311,13 @@ pwsh tests\run.ps1                                                   # luac -p o
 pwsh tests\run.ps1 -KitDev                                           # against the ..\WowTestKit working copy instead of the pin
 & 'C:\Program Files (x86)\Lua\5.1\lua.exe' tests\test_boot.lua      # one test, from the repo root (once run.ps1 has fetched the kit)
 pwsh Tools\deploy.ps1 -Probe                                         # copy the addon (+ GABProbe) into AddOns
+pwsh Tools\deploy.ps1 -SiblingLibs                                   # with ..\LibGlass as it is, to try local library work
 ```
+
+- The deploy takes LibGlass at its `.pkgmeta` pin (the shared `Use-LibAt.ps1`), what the release
+  ships. A set `$env:LIBGLASS` wins. A pin that can't be resolved deploys nothing.
+- The probe goes through ForeverProbe's own `deploy.ps1 -Module`, which checks and lints it and
+  stamps its copied TOC.
 
 - Default AddOns path: `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`
   (`-AddOnsPath` to change).

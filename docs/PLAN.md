@@ -105,7 +105,7 @@ All of it runs under `/console taintLog 1`. A `RegisterStateDriver` check, which
 | `Buttons.lua` | One visual builder shared by every family, plus a family adapter per family; details below. |
 | `Theme.lua` | Presets (clear / smoked / class) with live repaint through `Glass.SetSurfaceTint`. |
 | `Options.lua` | Canvas page: theme, show hotkeys and macro names, gryphons, skin on/off (after a `/reload`). Empty-slot strength, rim strength and font size wait for the first in-game look: their numbers are tuned to the owner's eye first, then exposed if still wanted. |
-| `GlassActionBars.lua` | Bootstrap (copy GlassMail): `DEFAULTS` stored as a sparse table with an `__index` fallback, setters shared by `/gab` and the options page, `MEASURED_ON_BUILD` warning. |
+| `GlassActionBars.lua` | Bootstrap (copy GlassMail): `DEFAULTS` stored as a sparse table with an `__index` fallback, setters shared by `/gab` and the options page. |
 
 `Buttons.lua`:
 - **Shared builder, `Build(btn, regions)`:**

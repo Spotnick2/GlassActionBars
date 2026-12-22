@@ -7,11 +7,25 @@
     The glass material is the embedded LibGlass-1.0. The packager fetches it
     into Libs\LibGlass-1.0 (.pkgmeta externals); for a dev copy this script
     hands that job to the LibGlass checkout's own deploy.ps1, which checks the
-    checkout, copies only the shipped files and prints its commit. The checkout
-    is $env:LIBGLASS, else ..\LibGlass. (GlassChat's deploy, trimmed.)
+    checkout, copies only the shipped files and prints its commit. (GlassChat's
+    deploy, trimmed.)
+
+    Which checkout (#137): LibGlass at its .pkgmeta pin, what the release ships.
+    The shared Use-LibAt.ps1 -Pin -KeepSet makes a clean cached copy at the pin
+    and prints its commit; with -PassThru it sets nothing in the session. A set
+    $env:LIBGLASS wins, so Use-LibAt.ps1 -Lib LibGlass -PR <n> -Deploy deploys
+    that pull request. If the pin can't be resolved, nothing is deployed.
+    -SiblingLibs skips the pin, to try local library work: $env:LIBGLASS, else
+    ..\LibGlass, on whatever branch it is.
+
+    GABProbe goes through the ForeverProbe checkout's own deploy.ps1 -Module
+    ($env:FOREVERPROBE, else ..\ForeverProbe; #131): it checks and lints the
+    module, deploys the host first, stamps the copied TOC with ## X-FP-Commit
+    and removes files the module no longer lists. A refusal copies nothing.
 
     Usage:
         pwsh Tools/deploy.ps1               # GlassActionBars
+        pwsh Tools/deploy.ps1 -SiblingLibs  # ...with ..\LibGlass as it is
         pwsh Tools/deploy.ps1 -Probe        # ...and GABProbe
         pwsh Tools/deploy.ps1 -ProbeOnly    # just GABProbe
         pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_forever_\Interface\AddOns"
@@ -20,17 +34,45 @@
 param(
     [string]$AddOnsPath = "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns",
     [switch]$Probe,
-    [switch]$ProbeOnly
+    [switch]$ProbeOnly,
+    [switch]$SiblingLibs
 )
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 if (-not (Test-Path $AddOnsPath)) { Write-Error "AddOns path not found: $AddOnsPath"; exit 1 }
+# One canonical form (absolute, backslashes): the stale-file sweep compares
+# paths as strings, and a relative one would delete the files just copied.
+$AddOnsPath = (Resolve-Path -LiteralPath $AddOnsPath).ProviderPath
 
 . (Join-Path $PSScriptRoot "LibGlassPin.ps1")
-$LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
+
+# LibGlass at its pin, or the deploy stops here: never a silent sibling.
+function Get-LibGlass {
+    if ($SiblingLibs) {
+        if ($env:LIBGLASS) { return $env:LIBGLASS }
+        return Join-Path (Split-Path -Parent $RepoRoot) "LibGlass"
+    }
+    $useLibAt = "C:\Projects\WoW\References\Tools\Use-LibAt.ps1"
+    Write-Host "LibGlass at its .pkgmeta pin (-SiblingLibs for ..\LibGlass):" -ForegroundColor Cyan
+    $libs = $null
+    try {
+        $global:LASTEXITCODE = 0
+        $libs = & $useLibAt -Repo $RepoRoot -Pin -KeepSet -PassThru |
+            Where-Object { $_ -is [Collections.IDictionary] } | Select-Object -Last 1
+        if ($LASTEXITCODE -ne 0) { $libs = $null }
+    } catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+    }
+    if (-not ($libs -and $libs["LIBGLASS"])) {
+        Write-Error "LibGlass's pin could not be resolved by $useLibAt; nothing was deployed (-SiblingLibs deploys ..\LibGlass)"
+        exit 1
+    }
+    return $libs["LIBGLASS"]
+}
 
 function Deploy-Addon {
+    $LibGlass = Get-LibGlass
     $dest = Join-Path $AddOnsPath "GlassActionBars"
     if (-not (Test-Path -LiteralPath (Join-Path $LibGlass "Tools\deploy.ps1"))) {
         Write-Error "LibGlass checkout not found at $LibGlass (clone github.com/Spotnick2/LibGlass there, or set `$env:LIBGLASS)"
@@ -78,27 +120,19 @@ function Deploy-Addon {
 
 $ForeverProbe = if ($env:FOREVERPROBE) { $env:FOREVERPROBE } else { Join-Path (Split-Path -Parent $RepoRoot) "ForeverProbe" }
 
-# GABProbe is a ForeverProbe module: the host goes first, and a refusal leaves
-# the probe as it was (ForeverProbe docs/GUIDE.md, section 6).
+# GABProbe is a ForeverProbe module (ForeverProbe docs/GUIDE.md, section 6).
 function Deploy-Probe {
-    if (-not (Test-Path -LiteralPath (Join-Path $ForeverProbe "Tools\deploy.ps1"))) {
+    $hostDeploy = Join-Path $ForeverProbe "Tools\deploy.ps1"
+    if (-not (Test-Path -LiteralPath $hostDeploy)) {
         Write-Error "ForeverProbe checkout not found at $ForeverProbe (or set `$env:FOREVERPROBE)"; exit 1
     }
-    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath
-    if ($LASTEXITCODE -ne 0) { Write-Error "ForeverProbe deploy refused; GABProbe was not touched"; exit 1 }
-    $dest = Join-Path $AddOnsPath "GABProbe"
-    Write-Host "Deploying GABProbe -> $dest" -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    $files = @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot "Tools\GABProbe") -File -Include *.toc, *.lua -Recurse)
-    foreach ($f in $files) {
-        Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $dest $f.Name) -Force
-        Write-Host "  $($f.Name)"
+    # A checkout from before ForeverProbe#47 has no -Module: it would deploy
+    # only the host and exit 0 (GlassPanel's deploy has the same guard).
+    if (-not (Get-Command -Name $hostDeploy).Parameters.ContainsKey("Module")) {
+        Write-Error "ForeverProbe at $ForeverProbe has no deploy.ps1 -Module (ForeverProbe#47): update that checkout"; exit 1
     }
-    $keep = $files | ForEach-Object Name
-    Get-ChildItem -LiteralPath $dest -File | Where-Object { $keep -notcontains $_.Name } | ForEach-Object {
-        Write-Host "  removing stale $($_.Name)" -ForegroundColor DarkYellow
-        Remove-Item -LiteralPath $_.FullName -Force
-    }
+    & pwsh -NoProfile -File $hostDeploy -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\GABProbe")
+    if ($LASTEXITCODE -ne 0) { Write-Error "probe deploy refused (GABProbe)"; exit 1 }
 }
 
 if (-not $ProbeOnly) { Deploy-Addon }

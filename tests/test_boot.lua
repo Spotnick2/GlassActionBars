@@ -45,18 +45,6 @@ for _, cmd in ipairs({ "failures", "version", "options", "nonsense" }) do
     check(#newChat() >= 0, "/gab " .. cmd .. " runs")
 end
 SlashCmdList.GLASSACTIONBARS("version")
-check(chatHas("measured on 1.60.1.70959"), "/gab version names the measured build")
-
--- A dev build on another client build warns once, at initial login only.
-newChat()
-WoW.fire("PLAYER_ENTERING_WORLD", true, false)
-check(not chatHas("differs from the one"), "no warning on the measured build")
-local real = GetBuildInfo
-GetBuildInfo = function() return "1.60.1", "79999", "x", 16001 end
-WoW.fire("PLAYER_ENTERING_WORLD", false, false)
-check(not chatHas("differs from the one"), "no warning on a /reload")
-WoW.fire("PLAYER_ENTERING_WORLD", true, false)
-check(chatHas("differs from the one"), "a warning at login on another build")
-GetBuildInfo = real
+check(chatHas("version dev, client 1%.60%.1%.70959$"), "/gab version: the version and the client build, nothing after")
 
 done("test_boot")

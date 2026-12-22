@@ -54,7 +54,6 @@ function Methods.IsVisible(w)
     if WoW.secretShown[w] then return WoW.Secret("IsVisible") end
     return coreIsVisible(w)
 end
-function Methods.GetNumPoints(w) return #w._points end
 -- Geometry as the client reports it: w._rect = { left, right, top, bottom }
 -- in the frame's own units (nil when it has no rect), w._escale its
 -- effective scale (1 by default). A test may put a secret in either.
@@ -89,17 +88,6 @@ function Methods.IsMouseOver(w)
     if v == nil then return false end
     return v
 end
--- The client's widget hierarchy, as far as the addon asks.
-local KIND_OF = { CheckButton = "Button", Button = "Frame", Cooldown = "Frame", StatusBar = "Frame",
-    Slider = "Frame", GameTooltip = "Frame", EditBox = "Frame", ScrollFrame = "Frame" }
-function Methods.IsObjectType(w, t)
-    local k = w._type
-    while k do
-        if k == t then return true end
-        k = KIND_OF[k]
-    end
-    return false
-end
 -- A button's state textures: Set*Texture(file) makes one, Get*Texture reads it.
 for _, state in ipairs({ "Normal", "Pushed", "Highlight", "Checked", "Disabled" }) do
     local key = "_" .. state:lower() .. "Texture"
@@ -124,7 +112,6 @@ function Methods.GetHighlightColor(e)
     return c[1], c[2], c[3], c[4]
 end
 function Methods.IsTruncated(fs) return fs._truncated == true end
-function Methods.GetID(w) return w._id or 0 end
 
 --------------------------------------------------------------------------------
 -- Globals
@@ -383,8 +370,10 @@ C_AddOns = {
     GetAddOnMetadata = function(name, field) if field == "Version" then return WoW.addonVersion end end,
 }
 
--- Proc alerts (#115). WowTestKit #113: Blizzard_AuraContainer's templates
--- aren't in the kit. Their methods are Lua mixins, set with rawset so the
+-- Proc alerts (#115). Blizzard_AuraContainer's two templates replace the
+-- kit's (its documented override): a frame with an addon's script refused, a
+-- slot that throws on demand, the slot writes counted, and only the addon's
+-- own refreshes counted. Their methods are Lua mixins, set with rawset so the
 -- methods check doesn't take them for widget methods. A container records its
 -- unit, enabled state, refreshes and slots (filter, includeSpellIDs, enabled,
 -- frame); a slot frame its application bar.
@@ -435,9 +424,6 @@ WoW.templates.CustomAuraContainerTemplate = function(w)
     rawset(w, "UpdateAllAuras", function(self) self._refreshes = self._refreshes + 1 end)
     rawset(w, "IsAuraSlotEnabled", function(self, key) return self._slots[key].enabled end)
     rawset(w, "GetAuraSlotFrame", function(self, key) return self._slots[key] and self._slots[key].frame end)
-end
-WoW.templates.ActionButtonSpellAlertTemplate = function(w)
-    w.ProcLoop = { Play = function(s) s.playing = true end, Stop = function(s) s.playing = false end }
 end
 -- The engine's load (WoW.loaded[name]; WoW.refuseLoad = a reason to refuse),
 -- each action slot's spell (WoW.actionSpells[slot]), the sound registrations
