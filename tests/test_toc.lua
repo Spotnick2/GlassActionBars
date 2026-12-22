@@ -65,6 +65,7 @@ for _, version in ipairs({ "dev", "@project" .. "-version@", "v1.2.1" }) do
         local from = #WoW.chat
         loadAddon({ initialLogin = initial })
         WoW.fire("SPELLS_CHANGED")
+        WoW.fire("PLAYER_ENTERING_WORLD", false, false)   -- then a zone change
         WoW.step(1)   -- its timers too
         local what = version .. (initial and " at login" or " on a /reload")
         eq(GlassActionBars.API.ClientBuild(), "1.60.1.79999", what .. ": another build")
